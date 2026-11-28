@@ -14,14 +14,9 @@
 #     polls for actual disappearance within a bounded deadline) and any
 #     cleanup error fails the run
 #
-# SAFETY GUARD: the script refuses to run unless the target kubectl context
-# is a kind cluster ("kind-*" — the current context, or the
-# E2E_KIND_CONTEXT env var). It then exports a PRIVATE kubeconfig snapshot
-# containing ONLY that context and pins KUBECONFIG to the snapshot, so the
-# guard and the gem's connection (kruby resolves KUBECONFIG first) always use
-# the same immutable file — a concurrently-modified or switched kubeconfig
-# can never redirect the run at a personal / production cluster. Create a
-# cluster and run:
+# SAFETY GUARD: the current context or E2E_KIND_CONTEXT selects a kind cluster
+# name. Connection details come from `kind get kubeconfig`, not the user's
+# kubeconfig, and are pinned in a private snapshot for the entire run.
 #
 #   kind create cluster --name k8s-rails-e2e
 #   bundle exec rake e2e
@@ -31,49 +26,21 @@
 
 $stdout.sync = true
 
-require "shellwords"
-require "tempfile"
+require "open3"
+require_relative "e2e_assertions"
+require_relative "kind_kubeconfig"
 
-context = ENV.fetch("E2E_KIND_CONTEXT") { `kubectl config current-context 2>/dev/null`.strip }
-unless context.start_with?("kind-")
-  abort "refusing to run the E2E suite: kind context is #{context.inspect} " \
-        "(a kind-* context is required so a personal kubeconfig is never targeted). " \
-        "Create one with: kind create cluster --name k8s-rails-e2e"
+context = ENV.fetch("E2E_KIND_CONTEXT") do
+  output, _error, status = Open3.capture3("kubectl", "config", "current-context")
+  status.success? ? output.strip : ""
 end
-
-# Immutable snapshot of ONLY the kind context: the guard validated it above,
-# and the gem's connection must use exactly this file (kruby's discovery
-# order starts at KUBECONFIG).
-snapshot_tmp = Tempfile.new(["k8s-rails-e2e-kubeconfig-", ""])
-snapshot_tmp.close
-kubeconfig_snapshot = snapshot_tmp.path
 begin
-  ok = system(
-    "kubectl config view --raw --minify --context #{Shellwords.shellescape(context)} " \
-      "> #{Shellwords.shellescape(kubeconfig_snapshot)}",
-    out: File::NULL,
-    err: File::NULL
-  )
-  unless ok
-    abort "refusing to run the E2E suite: could not export the kubeconfig snapshot " \
-          "for #{context.inspect}"
-  end
-  snapshot_context =
-    `kubectl --kubeconfig #{Shellwords.shellescape(kubeconfig_snapshot)} config current-context 2>/dev/null`.strip
-  unless snapshot_context == context
-    abort "refusing to run the E2E suite: kubeconfig snapshot resolves to " \
-          "#{snapshot_context.inspect}, expected #{context.inspect}"
-  end
-  if File.binread(kubeconfig_snapshot).include?("DATA+OMITTED")
-    abort "refusing to run the E2E suite: kubeconfig snapshot is masked " \
-          "(DATA+OMITTED) — the certificate material must be exported verbatim"
-  end
-  ENV["KUBECONFIG"] = kubeconfig_snapshot
+  snapshot = KindKubeconfig.snapshot(context)
+  ENV["KUBECONFIG"] = snapshot.path
 rescue StandardError => e
-  File.delete(kubeconfig_snapshot) if File.exist?(kubeconfig_snapshot)
   abort "refusing to run the E2E suite: #{e.class}: #{e.message}"
 end
-at_exit { File.delete(kubeconfig_snapshot) if File.exist?(kubeconfig_snapshot) }
+at_exit { snapshot.close! }
 
 require "k8s-rails"
 require "securerandom"
@@ -182,13 +149,7 @@ begin
   object_response = nil
   check("pod.delete -> the object itself (graceful)") do
     object_response = pod.delete(pod_name, namespace: "default")
-    unless object_response["kind"] == "Pod"
-      raise "expected the Pod object back, got kind=#{object_response['kind'].inspect}"
-    end
-    raise "no deletionTimestamp in the delete response" unless object_response.dig("metadata", "deletionTimestamp")
-
-    grace = object_response.dig("spec", "terminationGracePeriodSeconds")
-    raise "expected a positive grace period on a scheduled pod, got #{grace.inspect}" unless grace.to_i.positive?
+    E2EAssertions.graceful_pod!(object_response)
   end
   check("pod gone (graceful wait)") do
     90.times do

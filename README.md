@@ -434,10 +434,13 @@ The suite is layered by how much of the real stack it touches (#34):
    response shapes (immediate -> Status, graceful -> the object itself),
    and cleanup assertions. The script refuses to run unless the target
    kubectl context (the current one, or `E2E_KIND_CONTEXT`) starts with
-   `kind-`; it then exports a private kubeconfig snapshot containing only
-   that context and pins `KUBECONFIG` to the snapshot, so a personal
-   kubeconfig is never targeted and a concurrently-modified kubeconfig can
-   not switch the target mid-run. Every test object is deleted at exit —
+   `kind-`. The suffix selects a local cluster by name; the script obtains
+   its connection details with `kind get kubeconfig` and pins `KUBECONFIG`
+   to a private snapshot. A similarly named context in the user kubeconfig
+   cannot redirect the run. Both `kind` and `kubectl` must be installed, and
+   the selected cluster must exist in the active kind provider. The graceful
+   Pod delete checks the applied `metadata.deletionGracePeriodSeconds`.
+   Every test object is deleted at exit —
    cleanup polls until the object is actually gone (bounded) — and a cleanup
    error or a lingering object fails the run. Object names carry a per-run
    random suffix, so concurrent runs against the same cluster never collide.

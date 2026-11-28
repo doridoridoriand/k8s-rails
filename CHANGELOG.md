@@ -28,9 +28,10 @@ All notable changes to `k8s-rails` are documented in this file.
   - New `scripts/e2e_kind.rb` + `bundle exec rake e2e`: the real cluster
     path against an isolated kind cluster — `connected?`, cluster-scoped
     reads, namespaced CRUD, both delete response shapes, and cleanup
-    assertions. The script refuses to run unless the current kubectl
-    context starts with `kind-`, so a personal kubeconfig is never
-    targeted; every test object is deleted at exit.
+    assertions. A `kind-*` context selects a cluster name, and connection
+    details come from `kind get kubeconfig` in a private snapshot, rather
+    than from the user kubeconfig. The Pod deletion check verifies the
+    applied deletion grace period; every test object is deleted at exit.
   - CI: a separate `e2e-kind` job (helm/kind-action, the documented
     official route) runs the E2E on one Ruby (3.3.8) with its own kind
     cluster, separate in role from the `rspec-rubocop` matrix (no cluster).
