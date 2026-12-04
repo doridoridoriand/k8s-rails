@@ -15,12 +15,13 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://github.com/doridoridoriand/k8s-rails"
   spec.license = "MIT"
   # kruby 1.36.x は required_ruby_version ">= 3.3"（RubyGems API で実測
-  # 2026-10-18、1.36.0.1〜1.36.5.2 全バージョン）。実行時依存の下限に合わせる。
+  # 2026-10-18、1.36.0.1〜1.36.5.2 全バージョン・1.36.5.3 は API v2 で
+  # 2026-12-04 実測）。実行時依存の下限に合わせる。
   # 上限 `< 4.1` は「宣言した minor を必ず CI で検証する」方針のため:
   # 2026-09-22 に Ruby 4.0.7（stable）と Ruby 3.5.0-preview1（3.5 系で公開済みの
   # 唯一のリリース・ruby/ruby タグ実測）で全 suite / rubocop を実行し緑を確認
-  # （matrix に 4.0.7 / 3.5.0-preview1 を追加）。kruby 1.36.5.2（2026-10-17）でも
-  # 3 系統を再実測（#41）。Ruby 4.1.0-preview1 は 2026-10-17 に ruby/ruby タグで
+  # （matrix に 4.0.7 / 3.5.0-preview1 を追加）。kruby 1.36.5.2（2026-10-17・#41）
+  # と 1.36.5.3（2026-12-04・v0.4.1）でも 3 系統を再実測。Ruby 4.1.0-preview1 は 2026-10-17 に ruby/ruby タグで
   # 公開済みで、Gem.ruby_version は prerelease 形式（実測: 4.1.0-preview1 →
   # `4.1.0.preview1`）を報告するため `< 4.1` では除外されない（実測: 許容される）。
   # そこで `!= 4.1.0.preview1` で**その 1 バージョンのみを除外**する（PR #42

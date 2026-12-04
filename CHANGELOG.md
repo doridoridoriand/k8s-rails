@@ -2,8 +2,21 @@
 
 All notable changes to `k8s-rails` are documented in this file.
 
-## Unreleased
+## 0.4.1
 
+- **kruby 1.36.5.3 compatibility verified**: the dependency pin
+  (`~> 1.36.0`) already admits the new release (published 2026-12-04), so
+  no pin change and no consumer change is needed. kruby 1.36.5.3 is a
+  security-only release on kruby's own side: the `addressable` dev-dependency
+  bump (14 Dependabot alerts) is reachable only through the test-only
+  `webmock` dependency, so the runtime path is unaffected. Verified by a
+  gem-dir diff: the client library source is byte-identical to 1.36.5.2
+  except the version string (kruby's CHANGELOG matches — release metadata
+  only), and the gemspec (`required_ruby_version >= 3.3` / runtime deps) is
+  identical. The full suite (154 examples / 0 failures, 28 files no
+  offenses) was re-run on Ruby 3.3.8, 3.5.0-preview1, and 4.0.7 with kruby
+  1.36.5.3 installed. No code change in this gem (the released artifacts
+  also carry the #35 and #34 items that were merged after 0.4.0).
 - **Docs: corrected the `delete` return-value contract** (#35). The 0.3.0
   notes (and the README / design doc / `Resource` comments) described the
   delete response as a Status object in general. The value is the API's
